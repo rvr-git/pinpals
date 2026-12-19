@@ -1,5 +1,22 @@
 export type PinStatus = 'visited' | 'wishlist';
 export type MapType = 'world_countries' | 'us_states' | 'national_parks';
+export type ReactionType = '+1' | '🔥' | '✈️' | '😍';
+
+export interface PinComment {
+  id: string;
+  pin_id: string;
+  user_id: string;
+  body: string;
+  created_at: string;
+}
+
+export interface PinReaction {
+  id: string;
+  pin_id: string;
+  user_id: string;
+  reaction: ReactionType;
+  created_at: string;
+}
 
 export interface Profile {
   id: string;

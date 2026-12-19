@@ -2,18 +2,32 @@ import { supabase, isSupabaseConfigured } from './supabase';
 import {
   DEMO_USER,
   FRIEND_PALETTE,
+  INITIAL_DEMO_COMMENTS,
   INITIAL_DEMO_JOURNEYS,
   INITIAL_DEMO_MEMBERS,
   INITIAL_DEMO_PINS,
+  INITIAL_DEMO_REACTIONS,
 } from './demoData';
-import type { Journey, JourneyMember, MapType, Pin, PinStatus, Profile } from '../types';
+import type {
+  Journey,
+  JourneyMember,
+  MapType,
+  Pin,
+  PinComment,
+  PinReaction,
+  PinStatus,
+  Profile,
+  ReactionType,
+} from '../types';
 
-const STORAGE_KEY = 'pinpals_demo_state_v2';
+const STORAGE_KEY = 'pinpals_demo_state_v3';
 
 interface DemoState {
   journeys: Journey[];
   members: JourneyMember[];
   pins: Pin[];
+  comments: PinComment[];
+  reactions: PinReaction[];
 }
 
 function loadDemoState(): DemoState {
@@ -27,6 +41,8 @@ function loadDemoState(): DemoState {
     journeys: INITIAL_DEMO_JOURNEYS,
     members: INITIAL_DEMO_MEMBERS,
     pins: INITIAL_DEMO_PINS,
+    comments: INITIAL_DEMO_COMMENTS,
+    reactions: INITIAL_DEMO_REACTIONS,
   };
   saveDemoState(initial);
   return initial;
@@ -359,9 +375,123 @@ export async function deletePin(pinId: string): Promise<void> {
   if (!isSupabaseConfigured || !supabase) {
     const state = loadDemoState();
     state.pins = state.pins.filter((p) => p.id !== pinId);
+    state.comments = state.comments.filter((c) => c.pin_id !== pinId);
+    state.reactions = state.reactions.filter((r) => r.pin_id !== pinId);
     saveDemoState(state);
     return;
   }
   const { error } = await supabase.from('pins').delete().eq('id', pinId);
   if (error) throw error;
+}
+
+export async function fetchJourneyComments(pinIds: string[]): Promise<PinComment[]> {
+  if (pinIds.length === 0) return [];
+  if (!isSupabaseConfigured || !supabase) {
+    const idSet = new Set(pinIds);
+    return loadDemoState().comments.filter((c) => idSet.has(c.pin_id));
+  }
+  const { data, error } = await supabase
+    .from('pin_comments')
+    .select('*')
+    .in('pin_id', pinIds)
+    .order('created_at', { ascending: true });
+  if (error) throw error;
+  return (data ?? []) as PinComment[];
+}
+
+export async function addPinComment(
+  pinId: string,
+  userId: string,
+  body: string
+): Promise<PinComment> {
+  const trimmed = body.trim();
+  if (!trimmed) throw new Error('Comment cannot be empty');
+
+  if (!isSupabaseConfigured || !supabase) {
+    const state = loadDemoState();
+    const comment: PinComment = {
+      id: `cmt-${Date.now()}`,
+      pin_id: pinId,
+      user_id: userId,
+      body: trimmed,
+      created_at: new Date().toISOString(),
+    };
+    state.comments.push(comment);
+    saveDemoState(state);
+    return comment;
+  }
+
+  const { data, error } = await supabase
+    .from('pin_comments')
+    .insert({ pin_id: pinId, user_id: userId, body: trimmed })
+    .select()
+    .single();
+  if (error) throw error;
+  return data as PinComment;
+}
+
+export async function fetchJourneyReactions(pinIds: string[]): Promise<PinReaction[]> {
+  if (pinIds.length === 0) return [];
+  if (!isSupabaseConfigured || !supabase) {
+    const idSet = new Set(pinIds);
+    return loadDemoState().reactions.filter((r) => idSet.has(r.pin_id));
+  }
+  const { data, error } = await supabase
+    .from('pin_reactions')
+    .select('*')
+    .in('pin_id', pinIds);
+  if (error) {
+    // Gracefully handle if pin_reactions table hasn't been created yet
+    return [];
+  }
+  return (data ?? []) as PinReaction[];
+}
+
+export async function togglePinReaction(
+  pinId: string,
+  userId: string,
+  reaction: ReactionType
+): Promise<{ added: boolean; record?: PinReaction }> {
+  if (!isSupabaseConfigured || !supabase) {
+    const state = loadDemoState();
+    const existingIdx = state.reactions.findIndex(
+      (r) => r.pin_id === pinId && r.user_id === userId && r.reaction === reaction
+    );
+    if (existingIdx >= 0) {
+      state.reactions.splice(existingIdx, 1);
+      saveDemoState(state);
+      return { added: false };
+    }
+    const created: PinReaction = {
+      id: `rx-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
+      pin_id: pinId,
+      user_id: userId,
+      reaction,
+      created_at: new Date().toISOString(),
+    };
+    state.reactions.push(created);
+    saveDemoState(state);
+    return { added: true, record: created };
+  }
+
+  const { data: existing } = await supabase
+    .from('pin_reactions')
+    .select('id')
+    .eq('pin_id', pinId)
+    .eq('user_id', userId)
+    .eq('reaction', reaction)
+    .maybeSingle();
+
+  if (existing?.id) {
+    await supabase.from('pin_reactions').delete().eq('id', existing.id);
+    return { added: false };
+  }
+
+  const { data, error } = await supabase
+    .from('pin_reactions')
+    .insert({ pin_id: pinId, user_id: userId, reaction })
+    .select()
+    .single();
+  if (error) throw error;
+  return { added: true, record: data as PinReaction };
 }

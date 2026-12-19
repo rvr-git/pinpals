@@ -3,17 +3,19 @@ import { Check, ChevronDown, Compass, LogOut, Plus, Search, Share2, Trophy } fro
 import { getPlacesForMapType } from '../lib/places';
 import type { Journey, JourneyMember, MapType, PinStatus, PlaceFeature, Profile } from '../types';
 
+export type FilterMode = 'all' | PinStatus | 'overlap';
+
 interface TopBarProps {
   journeys: Journey[];
   activeJourney: Journey | null;
   members: JourneyMember[];
   currentUser: Profile;
   isDemoMode: boolean;
-  statusFilter: 'all' | PinStatus;
+  statusFilter: FilterMode;
   friendFilter: string | null;
   onSelectJourney: (journeyId: string) => void;
   onOpenJourneyModal: (mode: 'create' | 'join') => void;
-  onStatusFilterChange: (status: 'all' | PinStatus) => void;
+  onStatusFilterChange: (status: FilterMode) => void;
   onFriendFilterChange: (userId: string | null) => void;
   onPickPlace: (place: PlaceFeature) => void;
   onOpenScorecard: () => void;
@@ -141,18 +143,27 @@ export function TopBar({
       {/* Right: Filters + Invite + User */}
       <div className="flex flex-wrap items-center gap-2 pointer-events-auto">
         <div className="hidden md:flex items-center bg-white/90 backdrop-blur-md border border-slate-200/80 rounded-2xl p-1 shadow-lg text-xs font-medium">
-          {(['all', 'visited', 'wishlist'] as const).map((s) => (
+          {(
+            [
+              { id: 'all', label: 'All' },
+              { id: 'visited', label: 'Visited' },
+              { id: 'wishlist', label: 'Wishlist' },
+              { id: 'overlap', label: 'Next Trip' },
+            ] as const
+          ).map((s) => (
             <button
-              key={s}
+              key={s.id}
               type="button"
-              onClick={() => onStatusFilterChange(s)}
-              className={`px-2.5 py-1 rounded-xl capitalize transition-colors cursor-pointer ${
-                statusFilter === s
-                  ? 'bg-slate-900 text-white'
+              onClick={() => onStatusFilterChange(s.id)}
+              className={`px-2.5 py-1 rounded-xl transition-colors cursor-pointer ${
+                statusFilter === s.id
+                  ? s.id === 'overlap'
+                    ? 'bg-violet-600 text-white'
+                    : 'bg-slate-900 text-white'
                   : 'text-slate-600 hover:text-slate-900'
               }`}
             >
-              {s}
+              {s.label}
             </button>
           ))}
         </div>

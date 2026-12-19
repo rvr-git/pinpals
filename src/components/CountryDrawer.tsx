@@ -1,11 +1,24 @@
 import { useEffect, useState } from 'react';
-import { Check, MapPin, Plane, Trash2, X } from 'lucide-react';
-import type { JourneyMember, Pin, PinStatus, PlaceFeature, Profile } from '../types';
+import { Check, MapPin, MessageCircle, Plane, Send, Trash2, X } from 'lucide-react';
+import type {
+  JourneyMember,
+  Pin,
+  PinComment,
+  PinReaction,
+  PinStatus,
+  PlaceFeature,
+  Profile,
+  ReactionType,
+} from '../types';
+
+const REACTIONS: ReactionType[] = ['+1', '🔥', '✈️', '😍'];
 
 interface CountryDrawerProps {
   country: PlaceFeature | null;
   pins: Pin[];
   members: JourneyMember[];
+  comments: PinComment[];
+  reactions: PinReaction[];
   currentUser: Profile;
   onClose: () => void;
   onSavePin: (data: {
@@ -19,6 +32,8 @@ interface CountryDrawerProps {
     lng?: number | null;
   }) => Promise<void>;
   onDeletePin: (pinId: string) => Promise<void>;
+  onAddComment: (pinId: string, body: string) => Promise<void>;
+  onToggleReaction: (pinId: string, reaction: ReactionType) => Promise<void>;
 }
 
 function getInitials(name: string): string {
@@ -31,10 +46,14 @@ export function CountryDrawer({
   country,
   pins,
   members,
+  comments,
+  reactions,
   currentUser,
   onClose,
   onSavePin,
   onDeletePin,
+  onAddComment,
+  onToggleReaction,
 }: CountryDrawerProps) {
   const myPin = pins.find((p) => p.user_id === currentUser.id) ?? null;
 
@@ -43,6 +62,8 @@ export function CountryDrawer({
   const [citiesText, setCitiesText] = useState<string>('');
   const [note, setNote] = useState<string>('');
   const [saving, setSaving] = useState(false);
+  const [commentDrafts, setCommentDrafts] = useState<Record<string, string>>({});
+  const [openCommentsFor, setOpenCommentsFor] = useState<string | null>(null);
 
   useEffect(() => {
     if (!country) return;
@@ -57,6 +78,7 @@ export function CountryDrawer({
       setCitiesText('');
       setNote('');
     }
+    setOpenCommentsFor(null);
   }, [country?.id, myPin?.id]);
 
   if (!country) return null;
@@ -128,11 +150,14 @@ export function CountryDrawer({
               const displayName = member?.profile.display_name ?? 'Friend';
               const avatarUrl = member?.profile.avatar_url;
               const isMe = pin.user_id === currentUser.id;
+              const pinComments = comments.filter((c) => c.pin_id === pin.id);
+              const pinReactions = reactions.filter((r) => r.pin_id === pin.id);
+              const showComments = openCommentsFor === pin.id || pinComments.length > 0;
 
               return (
                 <div
                   key={pin.id}
-                  className="p-3 rounded-xl bg-slate-50/90 border border-slate-100 space-y-1.5"
+                  className="p-3 rounded-xl bg-slate-50/90 border border-slate-100 space-y-2"
                 >
                   <div className="flex items-center justify-between gap-2">
                     <div className="flex items-center gap-2 min-w-0">
@@ -176,6 +201,85 @@ export function CountryDrawer({
 
                   {pin.note && (
                     <p className="text-xs text-slate-700 leading-relaxed pl-9">{pin.note}</p>
+                  )}
+
+                  {/* Reactions (+1 & Emojis) + Comment Toggle */}
+                  <div className="flex flex-wrap items-center gap-1.5 pl-9 pt-0.5">
+                    {REACTIONS.map((rx) => {
+                      const matching = pinReactions.filter((r) => r.reaction === rx);
+                      const reactedByMe = matching.some((r) => r.user_id === currentUser.id);
+                      const isPlusOne = rx === '+1';
+                      return (
+                        <button
+                          key={rx}
+                          type="button"
+                          onClick={() => onToggleReaction(pin.id, rx)}
+                          className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-semibold border transition-colors cursor-pointer ${
+                            reactedByMe
+                              ? isPlusOne
+                                ? 'bg-amber-100 border-amber-300 text-amber-900'
+                                : 'bg-sky-100 border-sky-300 text-sky-900'
+                              : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-100'
+                          }`}
+                        >
+                          <span>{rx}</span>
+                          {matching.length > 0 && <span>{matching.length}</span>}
+                        </button>
+                      );
+                    })}
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setOpenCommentsFor((prev) => (prev === pin.id ? null : pin.id))
+                      }
+                      className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs text-slate-500 hover:text-slate-800 hover:bg-slate-200/60 cursor-pointer ml-auto"
+                      title="Add comment"
+                    >
+                      <MessageCircle className="w-3 h-3" />
+                      {pinComments.length > 0 && <span>{pinComments.length}</span>}
+                    </button>
+                  </div>
+
+                  {/* Comments Thread */}
+                  {showComments && (
+                    <div className="pl-9 pt-1.5 space-y-1.5 border-t border-slate-200/60">
+                      {pinComments.map((c) => {
+                        const author = memberById.get(c.user_id)?.profile.display_name ?? 'Friend';
+                        return (
+                          <div key={c.id} className="text-xs text-slate-700">
+                            <span className="font-semibold text-slate-900">{author}: </span>
+                            <span>{c.body}</span>
+                          </div>
+                        );
+                      })}
+                      <form
+                        onSubmit={async (e) => {
+                          e.preventDefault();
+                          const text = (commentDrafts[pin.id] ?? '').trim();
+                          if (!text) return;
+                          setCommentDrafts((prev) => ({ ...prev, [pin.id]: '' }));
+                          await onAddComment(pin.id, text);
+                        }}
+                        className="flex items-center gap-1.5 pt-1"
+                      >
+                        <input
+                          type="text"
+                          placeholder="Add a comment..."
+                          value={commentDrafts[pin.id] ?? ''}
+                          onChange={(e) =>
+                            setCommentDrafts((prev) => ({ ...prev, [pin.id]: e.target.value }))
+                          }
+                          className="flex-1 px-2.5 py-1 text-xs rounded-lg border border-slate-200 bg-white focus:outline-none focus:ring-1 focus:ring-sky-500"
+                        />
+                        <button
+                          type="submit"
+                          className="p-1.5 rounded-lg bg-sky-600 hover:bg-sky-700 text-white cursor-pointer"
+                          aria-label="Send comment"
+                        >
+                          <Send className="w-3 h-3" />
+                        </button>
+                      </form>
+                    </div>
                   )}
                 </div>
               );

@@ -1,25 +1,38 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
+  addPinComment,
   createJourney,
   deletePin,
+  fetchJourneyComments,
   fetchJourneyMembers,
+  fetchJourneyReactions,
   fetchJourneys,
   fetchPins,
   getCurrentProfile,
   joinJourneyByCode,
   signInWithGoogle,
   signOut,
+  togglePinReaction,
   upsertPin,
 } from './lib/api';
+import { getPlaceById } from './lib/places';
 import { isSupabaseConfigured, supabase } from './lib/supabase';
 import { WorldMap } from './components/WorldMap';
-import { TopBar } from './components/TopBar';
+import { TopBar, type FilterMode } from './components/TopBar';
 import { CountryDrawer } from './components/CountryDrawer';
 import { JourneyModal } from './components/JourneyModal';
 import { JourneyWelcomeModal } from './components/JourneyWelcomeModal';
 import { LandingScreen } from './components/LandingScreen';
 import { ScorecardModal } from './components/ScorecardModal';
-import type { Journey, JourneyMember, Pin, PinStatus, PlaceFeature, Profile } from './types';
+import type {
+  Journey,
+  JourneyMember,
+  Pin,
+  PinComment,
+  PinReaction,
+  PlaceFeature,
+  Profile,
+} from './types';
 
 export function App() {
   const [user, setUser] = useState<Profile | null>(null);
@@ -28,10 +41,12 @@ export function App() {
   const [activeJourneyId, setActiveJourneyId] = useState<string | null>(null);
   const [members, setMembers] = useState<JourneyMember[]>([]);
   const [pins, setPins] = useState<Pin[]>([]);
+  const [comments, setComments] = useState<PinComment[]>([]);
+  const [reactions, setReactions] = useState<PinReaction[]>([]);
 
   const [selectedPlace, setSelectedPlace] = useState<PlaceFeature | null>(null);
   const [flyToPlace, setFlyToPlace] = useState<PlaceFeature | null>(null);
-  const [statusFilter, setStatusFilter] = useState<'all' | PinStatus>('all');
+  const [statusFilter, setStatusFilter] = useState<FilterMode>('all');
   const [friendFilter, setFriendFilter] = useState<string | null>(null);
 
   const [journeyModal, setJourneyModal] = useState<{
@@ -94,6 +109,8 @@ export function App() {
         setJourneys([]);
         setActiveJourneyId(null);
         setPins([]);
+        setComments([]);
+        setReactions([]);
         return;
       }
       const profile = await getCurrentProfile();
@@ -111,6 +128,8 @@ export function App() {
     if (!activeJourneyId) {
       setMembers([]);
       setPins([]);
+      setComments([]);
+      setReactions([]);
       return;
     }
 
@@ -120,9 +139,18 @@ export function App() {
         fetchJourneyMembers(activeJourneyId),
         fetchPins(activeJourneyId),
       ]);
+      if (cancelled) return;
+      setMembers(m);
+      setPins(p);
+
+      const pinIds = p.map((pin) => pin.id);
+      const [c, r] = await Promise.all([
+        fetchJourneyComments(pinIds),
+        fetchJourneyReactions(pinIds),
+      ]);
       if (!cancelled) {
-        setMembers(m);
-        setPins(p);
+        setComments(c);
+        setReactions(r);
       }
     })();
 
@@ -136,6 +164,13 @@ export function App() {
         async () => {
           const updated = await fetchPins(activeJourneyId);
           setPins(updated);
+          const ids = updated.map((pin) => pin.id);
+          const [c, r] = await Promise.all([
+            fetchJourneyComments(ids),
+            fetchJourneyReactions(ids),
+          ]);
+          setComments(c);
+          setReactions(r);
         }
       )
       .subscribe();
@@ -151,13 +186,32 @@ export function App() {
     [journeys, activeJourneyId]
   );
 
+  // Places with 2+ Wishlist pins for Next Trip overlap mode
+  const overlapPlaceIds = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const p of pins) {
+      if (p.status === 'wishlist') {
+        counts.set(p.place_id, (counts.get(p.place_id) ?? 0) + 1);
+      }
+    }
+    const set = new Set<string>();
+    for (const [id, count] of counts.entries()) {
+      if (count >= 2) set.add(id);
+    }
+    return set;
+  }, [pins]);
+
   const visiblePins = useMemo(() => {
     return pins.filter((p) => {
-      if (statusFilter !== 'all' && p.status !== statusFilter) return false;
+      if (statusFilter === 'overlap') {
+        if (p.status !== 'wishlist' || !overlapPlaceIds.has(p.place_id)) return false;
+      } else if (statusFilter !== 'all' && p.status !== statusFilter) {
+        return false;
+      }
       if (friendFilter && p.user_id !== friendFilter) return false;
       return true;
     });
-  }, [pins, statusFilter, friendFilter]);
+  }, [pins, statusFilter, friendFilter, overlapPlaceIds]);
 
   const selectedPlacePins = useMemo(() => {
     if (!selectedPlace) return [];
@@ -212,6 +266,7 @@ export function App() {
         pins={visiblePins}
         members={members}
         selectedPlaceId={selectedPlace?.id ?? null}
+        highlightOverlap={statusFilter === 'overlap'}
         onSelectPlace={setSelectedPlace}
         flyToPlace={flyToPlace}
       />
@@ -220,6 +275,8 @@ export function App() {
         country={selectedPlace}
         pins={selectedPlacePins}
         members={members}
+        comments={comments}
+        reactions={reactions}
         currentUser={user}
         onClose={() => setSelectedPlace(null)}
         onSavePin={async (data) => {
@@ -243,6 +300,21 @@ export function App() {
           await deletePin(pinId);
           setPins((prev) => prev.filter((p) => p.id !== pinId));
         }}
+        onAddComment={async (pinId, body) => {
+          const created = await addPinComment(pinId, user.id, body);
+          setComments((prev) => [...prev, created]);
+        }}
+        onToggleReaction={async (pinId, reaction) => {
+          const res = await togglePinReaction(pinId, user.id, reaction);
+          setReactions((prev) => {
+            if (!res.added) {
+              return prev.filter(
+                (r) => !(r.pin_id === pinId && r.user_id === user.id && r.reaction === reaction)
+              );
+            }
+            return res.record ? [...prev, res.record] : prev;
+          });
+        }}
       />
 
       {!activeJourney && !journeyModal.open && (
@@ -263,8 +335,16 @@ export function App() {
         journey={activeJourney}
         members={members}
         pins={pins}
+        reactions={reactions}
         currentUser={user}
         onClose={() => setScorecardOpen(false)}
+        onJumpToPlace={(placeId) => {
+          const place = getPlaceById(activeJourney?.map_type ?? 'world_countries', placeId);
+          if (place) {
+            setFlyToPlace(place);
+            setSelectedPlace(place);
+          }
+        }}
       />
 
       <JourneyModal

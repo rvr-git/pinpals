@@ -10,7 +10,8 @@ interface WorldMapProps {
   pins: Pin[];
   members: JourneyMember[];
   selectedPlaceId: string | null;
-  onSelectPlace: (place: PlaceFeature) => void;
+  highlightOverlap?: boolean;
+  onSelectPlace: (place: PlaceFeature | null) => void;
   flyToPlace: PlaceFeature | null;
 }
 
@@ -132,6 +133,7 @@ export function WorldMap({
   pins,
   members,
   selectedPlaceId,
+  highlightOverlap = false,
   onSelectPlace,
   flyToPlace,
 }: WorldMapProps) {
@@ -140,8 +142,10 @@ export function WorldMap({
   const markersRef = useRef<maplibregl.Marker[]>([]);
   const onSelectRef = useRef(onSelectPlace);
   const mapTypeRef = useRef(mapType);
+  const selectedIdRef = useRef(selectedPlaceId);
   onSelectRef.current = onSelectPlace;
   mapTypeRef.current = mapType;
+  selectedIdRef.current = selectedPlaceId;
 
   const memberById = useMemo(
     () => new Map(members.map((m) => [m.user_id, m])),
@@ -174,6 +178,10 @@ export function WorldMap({
     map.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'bottom-right');
 
     map.on('click', (e) => {
+      if (selectedIdRef.current) {
+        onSelectRef.current(null);
+        return;
+      }
       const place = findPlaceAtPoint(e.lngLat.lng, e.lngLat.lat, mapTypeRef.current);
       if (place) {
         onSelectRef.current(place);
@@ -207,6 +215,65 @@ export function WorldMap({
   useEffect(() => {
     const map = mapRef.current;
     if (!map) return;
+
+    // Update polygon heatmap shading for countries & US states
+    const updateHeatmap = () => {
+      const features: GeoJSON.Feature[] = [];
+      if (mapType !== 'national_parks') {
+        for (const [placeId, placePins] of pinsByPlace.entries()) {
+          const place = getPlaceById(mapType, placeId);
+          if (!place?.geometry) continue;
+          const visitedCount = placePins.filter((p) => p.status === 'visited').length;
+          const wishlistCount = placePins.filter((p) => p.status === 'wishlist').length;
+          features.push({
+            type: 'Feature',
+            properties: {
+              visitedCount,
+              wishlistCount,
+              mode: highlightOverlap ? 'overlap' : 'visited',
+            },
+            geometry: place.geometry,
+          });
+        }
+      }
+
+      const data: GeoJSON.FeatureCollection = { type: 'FeatureCollection', features };
+      const existing = map.getSource('pinpals-heatmap') as maplibregl.GeoJSONSource | undefined;
+      if (existing) {
+        existing.setData(data);
+      } else if (map.isStyleLoaded()) {
+        map.addSource('pinpals-heatmap', { type: 'geojson', data });
+        const firstSymbol = map.getStyle().layers?.find((l) => l.type === 'symbol')?.id;
+        map.addLayer(
+          {
+            id: 'pinpals-heatmap-fill',
+            type: 'fill',
+            source: 'pinpals-heatmap',
+            paint: {
+              'fill-color': [
+                'case',
+                ['==', ['get', 'mode'], 'overlap'],
+                '#7C3AED',
+                '#10B981',
+              ],
+              'fill-opacity': [
+                'case',
+                ['==', ['get', 'mode'], 'overlap'],
+                ['case', ['>=', ['get', 'wishlistCount'], 2], 0.3, 0],
+                ['min', 0.36, ['*', ['get', 'visitedCount'], 0.14]],
+              ],
+            },
+          },
+          firstSymbol
+        );
+      }
+    };
+
+    if (map.isStyleLoaded()) {
+      updateHeatmap();
+    } else {
+      map.once('load', updateHeatmap);
+    }
 
     markersRef.current.forEach((m) => m.remove());
     markersRef.current = [];
@@ -244,7 +311,7 @@ export function WorldMap({
         .addTo(map);
       markersRef.current.push(marker);
     }
-  }, [mapType, pinsByPlace, memberById, selectedPlaceId]);
+  }, [mapType, pinsByPlace, memberById, selectedPlaceId, highlightOverlap]);
 
   useEffect(() => {
     if (!flyToPlace || !mapRef.current) return;

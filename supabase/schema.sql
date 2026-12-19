@@ -176,6 +176,44 @@ create policy "Members can add comments on journey pins"
     )
   );
 
+-- 5b. Pin Reactions & +1 Upvotes
+create table if not exists public.pin_reactions (
+  id uuid primary key default gen_random_uuid(),
+  pin_id uuid not null references public.pins(id) on delete cascade,
+  user_id uuid not null references public.profiles(id) on delete cascade,
+  reaction text not null check (reaction in ('+1', '🔥', '✈️', '😍')),
+  created_at timestamptz not null default now(),
+  unique (pin_id, user_id, reaction)
+);
+
+alter table public.pin_reactions enable row level security;
+
+create policy "Members can view reactions on journey pins"
+  on public.pin_reactions for select
+  to authenticated
+  using (
+    exists (
+      select 1 from public.pins p
+      where p.id = pin_id and public.is_journey_member(p.journey_id)
+    )
+  );
+
+create policy "Members can add reactions on journey pins"
+  on public.pin_reactions for insert
+  to authenticated
+  with check (
+    auth.uid() = user_id and
+    exists (
+      select 1 from public.pins p
+      where p.id = pin_id and public.is_journey_member(p.journey_id)
+    )
+  );
+
+create policy "Users can remove their own reactions"
+  on public.pin_reactions for delete
+  to authenticated
+  using (auth.uid() = user_id);
+
 -- 6. Secure Invite-Code Join RPC
 create or replace function public.join_journey_by_code(code text)
 returns uuid

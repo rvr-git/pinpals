@@ -1,4 +1,4 @@
-import type { Journey, JourneyMember, Pin, Profile } from '../types';
+import type { Journey, JourneyMember, Pin, PinComment, PinReaction, Profile } from '../types';
 
 export const FRIEND_PALETTE = [
   '#E11D48',
@@ -187,6 +187,33 @@ export const INITIAL_DEMO_PINS: Pin[] = [
     year: 2026,
     cities: ['Lake Louise', 'Moraine Lake'],
     note: 'Turquoise lakes in July.',
+    created_at: new Date().toISOString(),
+  },
+];
+
+export const INITIAL_DEMO_COMMENTS: PinComment[] = [
+  {
+    id: 'cmt-1',
+    pin_id: 'pin-1',
+    user_id: 'demo-leo',
+    body: 'Send me your Kyoto ramen spots!',
+    created_at: new Date().toISOString(),
+  },
+];
+
+export const INITIAL_DEMO_REACTIONS: PinReaction[] = [
+  {
+    id: 'rx-1',
+    pin_id: 'pin-1',
+    user_id: 'demo-leo',
+    reaction: '+1',
+    created_at: new Date().toISOString(),
+  },
+  {
+    id: 'rx-2',
+    pin_id: 'pin-1',
+    user_id: 'demo-sam',
+    reaction: '🔥',
     created_at: new Date().toISOString(),
   },
 ];
