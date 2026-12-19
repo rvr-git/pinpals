@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
-import { Check, ChevronDown, Compass, LogOut, Plus, Search, Share2, Trophy } from 'lucide-react';
+import { Check, ChevronDown, Compass, Globe, LogOut, Map, Plus, Search, Share2, Trophy } from 'lucide-react';
 import { getPlacesForMapType } from '../lib/places';
+import type { MapViewMode } from './WorldMap';
 import type { Journey, JourneyMember, MapType, PinStatus, PlaceFeature, Profile } from '../types';
 
 export type FilterMode = 'all' | PinStatus | 'overlap';
@@ -13,10 +14,12 @@ interface TopBarProps {
   isDemoMode: boolean;
   statusFilter: FilterMode;
   friendFilter: string | null;
+  viewMode: MapViewMode;
   onSelectJourney: (journeyId: string) => void;
   onOpenJourneyModal: (mode: 'create' | 'join') => void;
   onStatusFilterChange: (status: FilterMode) => void;
   onFriendFilterChange: (userId: string | null) => void;
+  onViewModeChange: (mode: MapViewMode) => void;
   onPickPlace: (place: PlaceFeature) => void;
   onOpenScorecard: () => void;
   onSignOut: () => void;
@@ -42,10 +45,12 @@ export function TopBar({
   isDemoMode,
   statusFilter,
   friendFilter,
+  viewMode,
   onSelectJourney,
   onOpenJourneyModal,
   onStatusFilterChange,
   onFriendFilterChange,
+  onViewModeChange,
   onPickPlace,
   onOpenScorecard,
   onSignOut,
@@ -187,6 +192,21 @@ export function TopBar({
             );
           })}
         </div>
+
+        {/* Globe / Flat Toggle */}
+        <button
+          type="button"
+          onClick={() => onViewModeChange(viewMode === 'globe' ? 'flat' : 'globe')}
+          className={`flex items-center gap-1.5 rounded-2xl px-3 py-1.5 text-xs font-semibold shadow-lg border transition-colors cursor-pointer ${
+            viewMode === 'globe'
+              ? 'bg-indigo-600 hover:bg-indigo-700 text-white border-indigo-500'
+              : 'bg-white/90 hover:bg-white text-slate-700 border-slate-200/80 backdrop-blur-md'
+          }`}
+          title={viewMode === 'globe' ? 'Switch to Flat Map' : 'Switch to 3D Globe'}
+        >
+          {viewMode === 'globe' ? <Map className="w-3.5 h-3.5" /> : <Globe className="w-3.5 h-3.5" />}
+          <span className="hidden sm:inline">{viewMode === 'globe' ? 'Flat' : 'Globe'}</span>
+        </button>
 
         {activeJourney && (
           <button

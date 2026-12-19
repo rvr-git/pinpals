@@ -17,7 +17,7 @@ import {
 } from './lib/api';
 import { getPlaceById } from './lib/places';
 import { isSupabaseConfigured, supabase } from './lib/supabase';
-import { WorldMap } from './components/WorldMap';
+import { WorldMap, type MapViewMode } from './components/WorldMap';
 import { TopBar, type FilterMode } from './components/TopBar';
 import { CountryDrawer } from './components/CountryDrawer';
 import { JourneyModal } from './components/JourneyModal';
@@ -48,6 +48,7 @@ export function App() {
   const [flyToPlace, setFlyToPlace] = useState<PlaceFeature | null>(null);
   const [statusFilter, setStatusFilter] = useState<FilterMode>('all');
   const [friendFilter, setFriendFilter] = useState<string | null>(null);
+  const [viewMode, setViewMode] = useState<MapViewMode>('flat');
 
   const [journeyModal, setJourneyModal] = useState<{
     open: boolean;
@@ -241,6 +242,7 @@ export function App() {
         isDemoMode={!isSupabaseConfigured}
         statusFilter={statusFilter}
         friendFilter={friendFilter}
+        viewMode={viewMode}
         onSelectJourney={(id) => {
           setActiveJourneyId(id);
           setSelectedPlace(null);
@@ -249,6 +251,7 @@ export function App() {
         onOpenJourneyModal={(mode) => setJourneyModal({ open: true, mode })}
         onStatusFilterChange={setStatusFilter}
         onFriendFilterChange={setFriendFilter}
+        onViewModeChange={setViewMode}
         onPickPlace={(place) => {
           setFlyToPlace(place);
           setSelectedPlace(place);
@@ -263,6 +266,7 @@ export function App() {
 
       <WorldMap
         mapType={activeJourney?.map_type ?? 'world_countries'}
+        viewMode={viewMode}
         pins={visiblePins}
         members={members}
         selectedPlaceId={selectedPlace?.id ?? null}

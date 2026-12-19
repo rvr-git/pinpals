@@ -5,8 +5,11 @@ import type { JourneyMember, MapType, Pin, PlaceFeature } from '../types';
 
 const APPLE_MAPS_STYLE_URL = 'https://tiles.openfreemap.org/styles/liberty';
 
+export type MapViewMode = 'flat' | 'globe';
+
 interface WorldMapProps {
   mapType: MapType;
+  viewMode: MapViewMode;
   pins: Pin[];
   members: JourneyMember[];
   selectedPlaceId: string | null;
@@ -130,6 +133,7 @@ function createParkDotElement(park: PlaceFeature, isSelected: boolean): HTMLButt
 
 export function WorldMap({
   mapType,
+  viewMode,
   pins,
   members,
   selectedPlaceId,
@@ -143,9 +147,12 @@ export function WorldMap({
   const onSelectRef = useRef(onSelectPlace);
   const mapTypeRef = useRef(mapType);
   const selectedIdRef = useRef(selectedPlaceId);
+  const viewModeRef = useRef(viewMode);
+  const userInteractingRef = useRef(false);
   onSelectRef.current = onSelectPlace;
   mapTypeRef.current = mapType;
   selectedIdRef.current = selectedPlaceId;
+  viewModeRef.current = viewMode;
 
   const memberById = useMemo(
     () => new Map(members.map((m) => [m.user_id, m])),
@@ -177,6 +184,26 @@ export function WorldMap({
 
     map.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'bottom-right');
 
+    const pauseSpin = () => {
+      userInteractingRef.current = true;
+    };
+    const resumeTimerRef = { id: 0 as number | ReturnType<typeof setTimeout> };
+    const scheduleResume = () => {
+      clearTimeout(resumeTimerRef.id);
+      resumeTimerRef.id = setTimeout(() => {
+        userInteractingRef.current = false;
+      }, 3000);
+    };
+
+    map.on('mousedown', pauseSpin);
+    map.on('touchstart', pauseSpin);
+    map.on('wheel', () => {
+      pauseSpin();
+      scheduleResume();
+    });
+    map.on('mouseup', scheduleResume);
+    map.on('touchend', scheduleResume);
+
     map.on('click', (e) => {
       if (selectedIdRef.current) {
         onSelectRef.current(null);
@@ -191,12 +218,57 @@ export function WorldMap({
     mapRef.current = map;
 
     return () => {
+      clearTimeout(resumeTimerRef.id);
       markersRef.current.forEach((m) => m.remove());
       markersRef.current = [];
       map.remove();
       mapRef.current = null;
     };
   }, []);
+
+  // Switch between Flat (Mercator) and 3D Globe projection + gentle auto-rotation
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map) return;
+
+    const applyProjection = () => {
+      map.setProjection({ type: viewMode === 'globe' ? 'globe' : 'mercator' });
+      if (viewMode === 'globe' && mapTypeRef.current === 'world_countries') {
+        map.easeTo({ zoom: Math.min(map.getZoom(), 1.6), duration: 700 });
+      }
+    };
+
+    if (map.isStyleLoaded()) {
+      applyProjection();
+    } else {
+      map.once('style.load', applyProjection);
+    }
+
+    if (viewMode !== 'globe') return;
+
+    let frameId = 0;
+    let lastTime = performance.now();
+    const spin = (now: number) => {
+      const dt = Math.min(50, now - lastTime);
+      lastTime = now;
+      if (
+        viewModeRef.current === 'globe' &&
+        !userInteractingRef.current &&
+        !selectedIdRef.current &&
+        map.getZoom() < 3.2
+      ) {
+        const center = map.getCenter();
+        center.lng += (dt / 1000) * 4.5; // ~4.5 degrees/sec gentle rotation
+        map.setCenter(center);
+      }
+      frameId = requestAnimationFrame(spin);
+    };
+    frameId = requestAnimationFrame(spin);
+
+    return () => {
+      cancelAnimationFrame(frameId);
+    };
+  }, [viewMode]);
 
   // Re-frame camera when switching mapType
   useEffect(() => {

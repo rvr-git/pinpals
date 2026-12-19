@@ -14,6 +14,7 @@ export function LandingScreen({ inviteCode, onSignIn }: LandingScreenProps) {
       <div className="fixed inset-0 pointer-events-none opacity-80">
         <WorldMap
           mapType="world_countries"
+          viewMode="globe"
           pins={INITIAL_DEMO_PINS.filter((p) => p.journey_id === 'journey-euro-asia')}
           members={INITIAL_DEMO_MEMBERS.filter((m) => m.journey_id === 'journey-euro-asia')}
           selectedPlaceId={null}
