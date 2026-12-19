@@ -125,7 +125,15 @@ export function LandingScreen({ inviteCode, onSignIn }: LandingScreenProps) {
                 <Plane className="w-4 h-4 opacity-70" />
               </button>
               <p className="text-center text-xs text-slate-400">
-                We only use your Google name and profile photo for your map pins. Never any spam.
+                We only use your Google name and profile photo for your map pins. Never any spam.{' '}
+                <a
+                  href="/privacy.html"
+                  className="underline hover:text-slate-600"
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  Privacy Policy
+                </a>
               </p>
             </div>
           </div>
