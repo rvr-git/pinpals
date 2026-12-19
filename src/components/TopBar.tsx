@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Check, ChevronDown, Compass, LogOut, Plus, Search, Share2 } from 'lucide-react';
+import { Check, ChevronDown, Compass, LogOut, Plus, Search, Share2, Trophy } from 'lucide-react';
 import { getPlacesForMapType } from '../lib/places';
 import type { Journey, JourneyMember, MapType, PinStatus, PlaceFeature, Profile } from '../types';
 
@@ -16,6 +16,7 @@ interface TopBarProps {
   onStatusFilterChange: (status: 'all' | PinStatus) => void;
   onFriendFilterChange: (userId: string | null) => void;
   onPickPlace: (place: PlaceFeature) => void;
+  onOpenScorecard: () => void;
   onSignOut: () => void;
 }
 
@@ -44,6 +45,7 @@ export function TopBar({
   onStatusFilterChange,
   onFriendFilterChange,
   onPickPlace,
+  onOpenScorecard,
   onSignOut,
 }: TopBarProps) {
   const [search, setSearch] = useState('');
@@ -174,6 +176,17 @@ export function TopBar({
             );
           })}
         </div>
+
+        {activeJourney && (
+          <button
+            type="button"
+            onClick={onOpenScorecard}
+            className="flex items-center gap-1.5 bg-amber-500 hover:bg-amber-600 text-white rounded-2xl px-3 py-1.5 text-xs font-semibold shadow-lg transition-colors cursor-pointer"
+          >
+            <Trophy className="w-3.5 h-3.5" />
+            <span className="hidden sm:inline">Scorecard</span>
+          </button>
+        )}
 
         {activeJourney && (
           <button

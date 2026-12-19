@@ -18,6 +18,7 @@ import { CountryDrawer } from './components/CountryDrawer';
 import { JourneyModal } from './components/JourneyModal';
 import { JourneyWelcomeModal } from './components/JourneyWelcomeModal';
 import { LandingScreen } from './components/LandingScreen';
+import { ScorecardModal } from './components/ScorecardModal';
 import type { Journey, JourneyMember, Pin, PinStatus, PlaceFeature, Profile } from './types';
 
 export function App() {
@@ -37,6 +38,7 @@ export function App() {
     open: boolean;
     mode: 'create' | 'join';
   }>({ open: false, mode: 'create' });
+  const [scorecardOpen, setScorecardOpen] = useState(false);
 
   const loadWorkspace = useCallback(async (profile: Profile) => {
     const params = new URLSearchParams(window.location.search);
@@ -197,6 +199,7 @@ export function App() {
           setFlyToPlace(place);
           setSelectedPlace(place);
         }}
+        onOpenScorecard={() => setScorecardOpen(true)}
         onSignOut={() => {
           setActiveJourneyId(null);
           setSelectedPlace(null);
@@ -254,6 +257,15 @@ export function App() {
           onStartJoin={() => setJourneyModal({ open: true, mode: 'join' })}
         />
       )}
+
+      <ScorecardModal
+        isOpen={scorecardOpen}
+        journey={activeJourney}
+        members={members}
+        pins={pins}
+        currentUser={user}
+        onClose={() => setScorecardOpen(false)}
+      />
 
       <JourneyModal
         isOpen={journeyModal.open}
