@@ -111,7 +111,54 @@ function parsePolygons(
   return list.sort((a, b) => a.name.localeCompare(b.name));
 }
 
-const COUNTRIES = parsePolygons(worldAtlas, 'countries', '', CUSTOM_COUNTRY_CENTROIDS);
+const COUNTRIES_BASE = parsePolygons(worldAtlas, 'countries', '', CUSTOM_COUNTRY_CENTROIDS);
+
+// Microstates & small island nations omitted from 110m Natural Earth polygons
+const EXTRA_COUNTRIES: PlaceFeature[] = [
+  { id: '020', name: 'Andorra', centroid: [1.5218, 42.5063] },
+  { id: '028', name: 'Antigua and Barbuda', centroid: [-61.7964, 17.0608] },
+  { id: '533', name: 'Aruba', centroid: [-69.9683, 12.5211] },
+  { id: '048', name: 'Bahrain', centroid: [50.5577, 26.0667] },
+  { id: '052', name: 'Barbados', centroid: [-59.5432, 13.1939] },
+  { id: '060', name: 'Bermuda', centroid: [-64.7505, 32.3078] },
+  { id: '132', name: 'Cabo Verde', centroid: [-23.6052, 15.1201] },
+  { id: '136', name: 'Cayman Islands', centroid: [-81.2546, 19.3133] },
+  { id: '174', name: 'Comoros', centroid: [43.3333, -11.6455] },
+  { id: '531', name: 'Curaçao', centroid: [-68.99, 12.1696] },
+  { id: '212', name: 'Dominica', centroid: [-61.371, 15.415] },
+  { id: '292', name: 'Gibraltar', centroid: [-5.3536, 36.1408] },
+  { id: '308', name: 'Grenada', centroid: [-61.679, 12.1165] },
+  { id: '344', name: 'Hong Kong', centroid: [114.1694, 22.3193] },
+  { id: '296', name: 'Kiribati', centroid: [-157.363, 1.8709] },
+  { id: '438', name: 'Liechtenstein', centroid: [9.5554, 47.166] },
+  { id: '446', name: 'Macao', centroid: [113.5439, 22.1987] },
+  { id: '462', name: 'Maldives', centroid: [73.2207, 3.2028] },
+  { id: '470', name: 'Malta', centroid: [14.3754, 35.9375] },
+  { id: '584', name: 'Marshall Islands', centroid: [171.1845, 7.1315] },
+  { id: '480', name: 'Mauritius', centroid: [57.5522, -20.3484] },
+  { id: '583', name: 'Micronesia', centroid: [150.5508, 7.4256] },
+  { id: '492', name: 'Monaco', centroid: [7.4246, 43.7384] },
+  { id: '520', name: 'Nauru', centroid: [166.9315, -0.5228] },
+  { id: '585', name: 'Palau', centroid: [134.5825, 7.515] },
+  { id: '659', name: 'Saint Kitts and Nevis', centroid: [-62.783, 17.3578] },
+  { id: '662', name: 'Saint Lucia', centroid: [-60.9789, 13.9094] },
+  { id: '670', name: 'Saint Vincent and the Grenadines', centroid: [-61.2872, 13.2528] },
+  { id: '882', name: 'Samoa', centroid: [-172.1046, -13.759] },
+  { id: '674', name: 'San Marino', centroid: [12.4578, 43.9424] },
+  { id: '678', name: 'São Tomé and Príncipe', centroid: [6.6131, 0.1864] },
+  { id: '690', name: 'Seychelles', centroid: [55.492, -4.6796] },
+  { id: '702', name: 'Singapore', centroid: [103.8198, 1.3521] },
+  { id: '776', name: 'Tonga', centroid: [-175.1982, -21.179] },
+  { id: '798', name: 'Tuvalu', centroid: [177.6493, -7.1095] },
+  { id: '336', name: 'Vatican City', centroid: [12.4534, 41.9029] },
+];
+
+const BASE_COUNTRY_NAMES = new Set(COUNTRIES_BASE.map((c) => c.name.toLowerCase()));
+const COUNTRIES: PlaceFeature[] = [
+  ...COUNTRIES_BASE,
+  ...EXTRA_COUNTRIES.filter((c) => !BASE_COUNTRY_NAMES.has(c.name.toLowerCase())),
+].sort((a, b) => a.name.localeCompare(b.name));
+
 const US_STATES = parsePolygons(usAtlas, 'states', 'us-', CUSTOM_STATE_CENTROIDS);
 
 const PLACE_MAPS: Record<MapType, Map<string, PlaceFeature>> = {
@@ -160,6 +207,8 @@ export function findPlaceAtPoint(
   if (mapType === 'national_parks') return null;
 
   const list = getPlacesForMapType(mapType);
+
+  // Check point-in-polygon first for full-geometry countries/states
   for (const place of list) {
     if (!place.bbox || !place.geometry) continue;
     const [minLng, minLat, maxLng, maxLat] = place.bbox;
@@ -173,5 +222,20 @@ export function findPlaceAtPoint(
       }
     }
   }
+
+  // Fallback proximity check for microstates & small islands (no 110m polygon)
+  if (mapType === 'world_countries') {
+    let closest: PlaceFeature | null = null;
+    let bestDist = 0.65;
+    for (const place of EXTRA_COUNTRIES) {
+      const d = Math.hypot(lng - place.centroid[0], lat - place.centroid[1]);
+      if (d < bestDist) {
+        bestDist = d;
+        closest = place;
+      }
+    }
+    if (closest) return closest;
+  }
+
   return null;
 }

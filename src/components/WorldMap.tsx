@@ -38,17 +38,20 @@ function createPinElement(
   const isWishlistOnly = placePins.every((p) => p.status === 'wishlist');
 
   const wrapper = document.createElement('div');
-  wrapper.className = 'flex items-center';
+  wrapper.className = 'relative flex items-center';
 
   const circle = document.createElement('div');
-  circle.style.width = isSelected ? '38px' : '34px';
-  circle.style.height = isSelected ? '38px' : '34px';
+  circle.style.width = isSelected ? '40px' : '36px';
+  circle.style.height = isSelected ? '40px' : '36px';
   circle.style.borderRadius = '9999px';
   circle.style.backgroundColor = color;
-  circle.style.border = isWishlistOnly ? '2.5px dashed #FFFFFF' : '2.5px solid #FFFFFF';
+  circle.style.border = isWishlistOnly ? '3px dashed #7C3AED' : '3px solid #FFFFFF';
   circle.style.boxShadow = isSelected
-    ? `0 0 0 4px ${color}44, 0 6px 14px rgba(15, 23, 42, 0.28)`
-    : '0 4px 10px rgba(15, 23, 42, 0.24)';
+    ? `0 0 0 4px ${color}44, 0 6px 14px rgba(15, 23, 42, 0.3)`
+    : isWishlistOnly
+      ? '0 0 0 2px #FFFFFF, 0 4px 10px rgba(15, 23, 42, 0.22)'
+      : '0 4px 10px rgba(15, 23, 42, 0.26)';
+  circle.style.opacity = isWishlistOnly ? '0.9' : '1';
   circle.style.display = 'flex';
   circle.style.alignItems = 'center';
   circle.style.justifyContent = 'center';
@@ -67,6 +70,26 @@ function createPinElement(
     circle.textContent = getInitials(name);
   }
   wrapper.appendChild(circle);
+
+  // Crisp status badge (checkmark for Visited, plane for Wishlist)
+  const statusBadge = document.createElement('span');
+  statusBadge.style.position = 'absolute';
+  statusBadge.style.bottom = '-3px';
+  statusBadge.style.left = '-3px';
+  statusBadge.style.width = '16px';
+  statusBadge.style.height = '16px';
+  statusBadge.style.borderRadius = '9999px';
+  statusBadge.style.backgroundColor = isWishlistOnly ? '#7C3AED' : '#10B981';
+  statusBadge.style.border = '2px solid #FFFFFF';
+  statusBadge.style.color = '#FFFFFF';
+  statusBadge.style.fontSize = '9px';
+  statusBadge.style.fontWeight = '800';
+  statusBadge.style.display = 'flex';
+  statusBadge.style.alignItems = 'center';
+  statusBadge.style.justifyContent = 'center';
+  statusBadge.style.boxShadow = '0 1px 4px rgba(15, 23, 42, 0.28)';
+  statusBadge.textContent = isWishlistOnly ? '✈' : '✓';
+  wrapper.appendChild(statusBadge);
 
   if (placePins.length > 1) {
     const badge = document.createElement('span');
