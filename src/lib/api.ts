@@ -99,6 +99,77 @@ export async function fetchJourneys(): Promise<Journey[]> {
   return (data ?? []) as Journey[];
 }
 
+async function syncUserPinsToJourney(
+  targetJourneyId: string,
+  mapType: MapType,
+  userId: string
+): Promise<void> {
+  if (!isSupabaseConfigured || !supabase) {
+    const state = loadDemoState();
+    const matchingJourneyIds = new Set(
+      state.journeys.filter((j) => j.map_type === mapType).map((j) => j.id)
+    );
+    const myExisting = state.pins.filter(
+      (p) => p.user_id === userId && matchingJourneyIds.has(p.journey_id)
+    );
+    const seen = new Set(
+      state.pins
+        .filter((p) => p.journey_id === targetJourneyId && p.user_id === userId)
+        .map((p) => p.place_id)
+    );
+    for (const pin of myExisting) {
+      if (seen.has(pin.place_id)) continue;
+      seen.add(pin.place_id);
+      state.pins.push({
+        ...pin,
+        id: `pin-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+        journey_id: targetJourneyId,
+      });
+    }
+    saveDemoState(state);
+    return;
+  }
+
+  const { data: userJourneys } = await supabase
+    .from('journeys')
+    .select('id')
+    .eq('map_type', mapType);
+
+  const journeyIds = (userJourneys ?? []).map((j) => j.id as string);
+  if (journeyIds.length === 0) return;
+
+  const { data: existingPins } = await supabase
+    .from('pins')
+    .select('place_id, place_name, status, year, cities, note, lat, lng')
+    .eq('user_id', userId)
+    .in('journey_id', journeyIds);
+
+  if (!existingPins || existingPins.length === 0) return;
+
+  const uniqueByPlace = new Map<string, (typeof existingPins)[number]>();
+  for (const p of existingPins) {
+    if (!uniqueByPlace.has(p.place_id)) uniqueByPlace.set(p.place_id, p);
+  }
+
+  const rows = Array.from(uniqueByPlace.values()).map((p) => ({
+    journey_id: targetJourneyId,
+    user_id: userId,
+    place_id: p.place_id,
+    place_name: p.place_name,
+    status: p.status,
+    year: p.year,
+    cities: p.cities ?? [],
+    note: p.note,
+    lat: p.lat,
+    lng: p.lng,
+  }));
+
+  await supabase.from('pins').upsert(rows, {
+    onConflict: 'journey_id,user_id,place_id',
+    ignoreDuplicates: true,
+  });
+}
+
 export async function createJourney(
   name: string,
   mapType: MapType,
@@ -125,6 +196,7 @@ export async function createJourney(
       profile: DEMO_USER,
     });
     saveDemoState(state);
+    await syncUserPinsToJourney(newJourney.id, mapType, userId);
     return newJourney;
   }
 
@@ -140,6 +212,7 @@ export async function createJourney(
     .insert({ journey_id: journey.id, user_id: userId, color_hex: FRIEND_PALETTE[1] });
   if (memberError) throw memberError;
 
+  await syncUserPinsToJourney(journey.id, mapType, userId);
   return journey as Journey;
 }
 
@@ -162,12 +235,22 @@ export async function joinJourneyByCode(code: string, userId: string): Promise<s
       });
       saveDemoState(state);
     }
+    await syncUserPinsToJourney(found.id, found.map_type, userId);
     return found.id;
   }
 
   const { data, error } = await supabase.rpc('join_journey_by_code', { code: cleanCode });
   if (error) throw error;
-  return data as string;
+  const joinedId = data as string;
+  const { data: joinedJourney } = await supabase
+    .from('journeys')
+    .select('map_type')
+    .eq('id', joinedId)
+    .single();
+  if (joinedJourney?.map_type) {
+    await syncUserPinsToJourney(joinedId, joinedJourney.map_type as MapType, userId);
+  }
+  return joinedId;
 }
 
 export async function fetchJourneyMembers(journeyId: string): Promise<JourneyMember[]> {
@@ -243,6 +326,32 @@ export async function upsertPin(input: {
     .select()
     .single();
   if (error) throw error;
+
+  // Propagate this pin to the user's other Journeys of the same map_type
+  const { data: sourceJourney } = await supabase
+    .from('journeys')
+    .select('map_type')
+    .eq('id', input.journey_id)
+    .single();
+  if (sourceJourney?.map_type) {
+    const { data: siblingJourneys } = await supabase
+      .from('journeys')
+      .select('id')
+      .eq('map_type', sourceJourney.map_type)
+      .neq('id', input.journey_id);
+    const siblingIds = (siblingJourneys ?? []).map((j) => j.id as string);
+    if (siblingIds.length > 0) {
+      await supabase.from('pins').upsert(
+        siblingIds.map((jid) => ({
+          ...input,
+          journey_id: jid,
+          updated_at: new Date().toISOString(),
+        })),
+        { onConflict: 'journey_id,user_id,place_id' }
+      );
+    }
+  }
+
   return data as Pin;
 }
 
