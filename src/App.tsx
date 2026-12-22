@@ -46,9 +46,9 @@ export function App() {
 
   const [selectedPlace, setSelectedPlace] = useState<PlaceFeature | null>(null);
   const [flyToPlace, setFlyToPlace] = useState<PlaceFeature | null>(null);
-  const [statusFilter, setStatusFilter] = useState<FilterMode>('all');
+  const [statusFilter, setStatusFilter] = useState<FilterMode>('wishlist');
   const [friendFilter, setFriendFilter] = useState<string | null>(null);
-  const [viewMode, setViewMode] = useState<MapViewMode>('flat');
+  const [viewMode, setViewMode] = useState<MapViewMode>('globe');
 
   const [journeyModal, setJourneyModal] = useState<{
     open: boolean;

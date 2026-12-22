@@ -290,6 +290,7 @@ export async function fetchPins(journeyId: string): Promise<Pin[]> {
   if (!isSupabaseConfigured || !supabase) {
     return loadDemoState().pins.filter((p) => p.journey_id === journeyId);
   }
+  await supabase.rpc('claim_preloaded_pins', { target_journey_id: journeyId });
   const { data, error } = await supabase
     .from('pins')
     .select('*')

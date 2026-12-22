@@ -244,3 +244,53 @@ $$;
 
 -- Enable Realtime on pins
 alter publication supabase_realtime add table public.pins;
+
+-- 7. Preloaded Pins by Gmail (auto-claimed when a user creates/joins/opens a Journey)
+create table if not exists public.preloaded_pins (
+  id uuid primary key default gen_random_uuid(),
+  email text not null,
+  map_type text not null default 'world_countries',
+  place_id text not null,
+  place_name text not null,
+  status text not null default 'visited' check (status in ('visited', 'wishlist')),
+  year int,
+  cities text[] not null default '{}',
+  note text,
+  created_at timestamptz not null default now(),
+  unique (email, map_type, place_id)
+);
+
+alter table public.preloaded_pins enable row level security;
+
+create or replace function public.claim_preloaded_pins(target_journey_id uuid)
+returns void
+language plpgsql
+security definer set search_path = public
+as $$
+declare
+  user_email text;
+  target_map_type text;
+begin
+  if auth.uid() is null then return; end if;
+  if not public.is_journey_member(target_journey_id) then return; end if;
+
+  select lower(email) into user_email from auth.users where id = auth.uid();
+  select map_type into target_map_type from public.journeys where id = target_journey_id;
+  if user_email is null or target_map_type is null then return; end if;
+
+  insert into public.pins (journey_id, user_id, place_id, place_name, status, year, cities, note)
+  select
+    target_journey_id,
+    auth.uid(),
+    pp.place_id,
+    pp.place_name,
+    pp.status,
+    pp.year,
+    pp.cities,
+    pp.note
+  from public.preloaded_pins pp
+  where lower(pp.email) = user_email
+    and pp.map_type = target_map_type
+  on conflict (journey_id, user_id, place_id) do nothing;
+end;
+$$;

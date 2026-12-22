@@ -82,16 +82,16 @@ export function TopBar({
   };
 
   return (
-    <header className="fixed top-3 left-3 right-3 z-20 flex flex-wrap items-center justify-between gap-2 pointer-events-none">
-      {/* Left: Brand + Journey Switcher + Search */}
-      <div className="flex flex-wrap items-center gap-2 pointer-events-auto">
-        <div className="flex items-center gap-1.5 bg-white/90 backdrop-blur-md border border-slate-200/80 rounded-2xl px-3 py-1.5 shadow-lg">
+    <header className="fixed top-2.5 left-2.5 right-2.5 z-20 flex flex-col gap-2 pointer-events-none">
+      {/* Row 1: Journey Switcher + Primary Actions (always visible on mobile & desktop) */}
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex items-center gap-1.5 bg-white/90 backdrop-blur-md border border-slate-200/80 rounded-2xl px-2.5 py-1.5 shadow-lg pointer-events-auto max-w-full">
           <Compass className="w-4 h-4 text-sky-600 shrink-0" />
-          <div className="relative">
+          <div className="relative min-w-0">
             <select
               value={activeJourney?.id ?? ''}
               onChange={(e) => onSelectJourney(e.target.value)}
-              className="appearance-none bg-transparent pr-5 text-sm font-semibold text-slate-900 focus:outline-none cursor-pointer"
+              className="appearance-none bg-transparent pr-5 text-xs sm:text-sm font-semibold text-slate-900 focus:outline-none cursor-pointer max-w-36 sm:max-w-52 truncate"
               aria-label="Select Journey"
             >
               {journeys.map((j) => (
@@ -105,27 +105,90 @@ export function TopBar({
           <button
             type="button"
             onClick={() => onOpenJourneyModal('create')}
-            className="ml-1 p-1 rounded-lg text-slate-500 hover:text-sky-600 hover:bg-sky-50 cursor-pointer"
+            className="ml-0.5 p-1 rounded-lg text-slate-500 hover:text-sky-600 hover:bg-sky-50 cursor-pointer shrink-0"
             title="New or Join Journey"
           >
             <Plus className="w-4 h-4" />
           </button>
         </div>
 
-        {/* Place Search */}
-        <div className="relative">
-          <div className="flex items-center gap-1.5 bg-white/90 backdrop-blur-md border border-slate-200/80 rounded-2xl px-3 py-1.5 shadow-lg w-48 sm:w-60">
+        <div className="flex items-center gap-1.5 pointer-events-auto">
+          {/* Globe / Flat Toggle */}
+          <button
+            type="button"
+            onClick={() => onViewModeChange(viewMode === 'globe' ? 'flat' : 'globe')}
+            className={`flex items-center gap-1 rounded-2xl px-2.5 py-1.5 text-xs font-semibold shadow-lg border transition-colors cursor-pointer ${
+              viewMode === 'globe'
+                ? 'bg-indigo-600 hover:bg-indigo-700 text-white border-indigo-500'
+                : 'bg-white/90 hover:bg-white text-slate-700 border-slate-200/80 backdrop-blur-md'
+            }`}
+            title={viewMode === 'globe' ? 'Switch to Flat Map' : 'Switch to 3D Globe'}
+          >
+            {viewMode === 'globe' ? <Map className="w-3.5 h-3.5" /> : <Globe className="w-3.5 h-3.5" />}
+            <span>{viewMode === 'globe' ? 'Flat' : 'Globe'}</span>
+          </button>
+
+          {activeJourney && (
+            <button
+              type="button"
+              onClick={onOpenScorecard}
+              className="flex items-center gap-1 bg-amber-500 hover:bg-amber-600 text-white rounded-2xl px-2.5 py-1.5 text-xs font-semibold shadow-lg transition-colors cursor-pointer"
+            >
+              <Trophy className="w-3.5 h-3.5" />
+              <span className="sm:hidden">Scores</span>
+              <span className="hidden sm:inline">Scorecard</span>
+            </button>
+          )}
+
+          {activeJourney && (
+            <button
+              type="button"
+              onClick={handleCopyInvite}
+              className="flex items-center gap-1 bg-sky-600 hover:bg-sky-700 text-white rounded-2xl px-2.5 py-1.5 text-xs font-semibold shadow-lg transition-colors cursor-pointer"
+            >
+              {copied ? <Check className="w-3.5 h-3.5" /> : <Share2 className="w-3.5 h-3.5" />}
+              <span>{copied ? 'Copied!' : 'Invite'}</span>
+            </button>
+          )}
+
+          <div className="flex items-center gap-1.5 bg-white/90 backdrop-blur-md border border-slate-200/80 rounded-2xl px-2.5 py-1.5 shadow-lg text-xs">
+            {isDemoMode ? (
+              <span className="font-medium text-amber-700">Demo</span>
+            ) : (
+              <>
+                <span className="hidden sm:inline font-medium text-slate-700 max-w-24 truncate">
+                  {currentUser.display_name}
+                </span>
+                <button
+                  type="button"
+                  onClick={onSignOut}
+                  className="text-slate-500 hover:text-slate-800 cursor-pointer"
+                  title="Sign out"
+                  aria-label="Sign out"
+                >
+                  <LogOut className="w-3.5 h-3.5" />
+                </button>
+              </>
+            )}
+          </div>
+        </div>
+      </div>
+
+      {/* Row 2: Search + Status Filters + Friend Filters (visible on all screen sizes) */}
+      <div className="flex flex-wrap items-center gap-2">
+        <div className="relative pointer-events-auto">
+          <div className="flex items-center gap-1.5 bg-white/90 backdrop-blur-md border border-slate-200/80 rounded-2xl px-2.5 py-1.5 shadow-lg w-40 sm:w-56">
             <Search className="w-3.5 h-3.5 text-slate-400 shrink-0" />
             <input
               type="text"
               placeholder={SEARCH_PLACEHOLDER[mapType]}
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              className="w-full bg-transparent text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none"
+              className="w-full bg-transparent text-xs sm:text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none"
             />
           </div>
           {searchResults.length > 0 && (
-            <div className="absolute top-full left-0 right-0 mt-1.5 bg-white/95 backdrop-blur-md border border-slate-200 rounded-xl shadow-xl overflow-hidden z-40">
+            <div className="absolute top-full left-0 right-0 mt-1.5 bg-white/95 backdrop-blur-md border border-slate-200 rounded-xl shadow-xl overflow-hidden z-40 min-w-52">
               {searchResults.map((p) => (
                 <button
                   key={p.id}
@@ -143,11 +206,9 @@ export function TopBar({
             </div>
           )}
         </div>
-      </div>
 
-      {/* Right: Filters + Invite + User */}
-      <div className="flex flex-wrap items-center gap-2 pointer-events-auto">
-        <div className="hidden md:flex items-center bg-white/90 backdrop-blur-md border border-slate-200/80 rounded-2xl p-1 shadow-lg text-xs font-medium">
+        {/* Status filter */}
+        <div className="flex items-center bg-white/90 backdrop-blur-md border border-slate-200/80 rounded-2xl p-1 shadow-lg text-xs font-medium pointer-events-auto overflow-x-auto max-w-full">
           {(
             [
               { id: 'all', label: 'All' },
@@ -160,7 +221,7 @@ export function TopBar({
               key={s.id}
               type="button"
               onClick={() => onStatusFilterChange(s.id)}
-              className={`px-2.5 py-1 rounded-xl transition-colors cursor-pointer ${
+              className={`px-2 sm:px-2.5 py-1 rounded-xl whitespace-nowrap transition-colors cursor-pointer ${
                 statusFilter === s.id
                   ? s.id === 'overlap'
                     ? 'bg-violet-600 text-white'
@@ -173,82 +234,28 @@ export function TopBar({
           ))}
         </div>
 
-        <div className="hidden lg:flex items-center gap-1 bg-white/90 backdrop-blur-md border border-slate-200/80 rounded-2xl px-2 py-1 shadow-lg">
-          {members.map((m) => {
-            const active = friendFilter === m.user_id;
-            return (
-              <button
-                key={m.user_id}
-                type="button"
-                onClick={() => onFriendFilterChange(active ? null : m.user_id)}
-                title={`Filter by ${m.profile.display_name}`}
-                className={`w-6 h-6 rounded-full text-[10px] font-bold text-white flex items-center justify-center transition-transform cursor-pointer ${
-                  active ? 'scale-110 ring-2 ring-slate-900 ring-offset-1' : 'opacity-85 hover:opacity-100'
-                }`}
-                style={{ backgroundColor: m.color_hex }}
-              >
-                {m.profile.display_name.slice(0, 2).toUpperCase()}
-              </button>
-            );
-          })}
-        </div>
-
-        {/* Globe / Flat Toggle */}
-        <button
-          type="button"
-          onClick={() => onViewModeChange(viewMode === 'globe' ? 'flat' : 'globe')}
-          className={`flex items-center gap-1.5 rounded-2xl px-3 py-1.5 text-xs font-semibold shadow-lg border transition-colors cursor-pointer ${
-            viewMode === 'globe'
-              ? 'bg-indigo-600 hover:bg-indigo-700 text-white border-indigo-500'
-              : 'bg-white/90 hover:bg-white text-slate-700 border-slate-200/80 backdrop-blur-md'
-          }`}
-          title={viewMode === 'globe' ? 'Switch to Flat Map' : 'Switch to 3D Globe'}
-        >
-          {viewMode === 'globe' ? <Map className="w-3.5 h-3.5" /> : <Globe className="w-3.5 h-3.5" />}
-          <span className="hidden sm:inline">{viewMode === 'globe' ? 'Flat' : 'Globe'}</span>
-        </button>
-
-        {activeJourney && (
-          <button
-            type="button"
-            onClick={onOpenScorecard}
-            className="flex items-center gap-1.5 bg-amber-500 hover:bg-amber-600 text-white rounded-2xl px-3 py-1.5 text-xs font-semibold shadow-lg transition-colors cursor-pointer"
-          >
-            <Trophy className="w-3.5 h-3.5" />
-            <span className="hidden sm:inline">Scorecard</span>
-          </button>
+        {/* Friend filter pills */}
+        {members.length > 0 && (
+          <div className="flex items-center gap-1 bg-white/90 backdrop-blur-md border border-slate-200/80 rounded-2xl px-2 py-1 shadow-lg pointer-events-auto overflow-x-auto max-w-full">
+            {members.map((m) => {
+              const active = friendFilter === m.user_id;
+              return (
+                <button
+                  key={m.user_id}
+                  type="button"
+                  onClick={() => onFriendFilterChange(active ? null : m.user_id)}
+                  title={`Filter by ${m.profile.display_name}`}
+                  className={`w-6 h-6 rounded-full text-[10px] font-bold text-white flex items-center justify-center shrink-0 transition-transform cursor-pointer ${
+                    active ? 'scale-110 ring-2 ring-slate-900 ring-offset-1' : 'opacity-85 hover:opacity-100'
+                  }`}
+                  style={{ backgroundColor: m.color_hex }}
+                >
+                  {m.profile.display_name.slice(0, 2).toUpperCase()}
+                </button>
+              );
+            })}
+          </div>
         )}
-
-        {activeJourney && (
-          <button
-            type="button"
-            onClick={handleCopyInvite}
-            className="flex items-center gap-1.5 bg-sky-600 hover:bg-sky-700 text-white rounded-2xl px-3 py-1.5 text-xs font-semibold shadow-lg transition-colors cursor-pointer"
-          >
-            {copied ? <Check className="w-3.5 h-3.5" /> : <Share2 className="w-3.5 h-3.5" />}
-            {copied ? 'Link Copied!' : 'Invite'}
-          </button>
-        )}
-
-        <div className="flex items-center gap-2 bg-white/90 backdrop-blur-md border border-slate-200/80 rounded-2xl px-3 py-1.5 shadow-lg text-xs">
-          {isDemoMode ? (
-            <span className="font-medium text-amber-700">Demo Mode</span>
-          ) : (
-            <>
-              <span className="font-medium text-slate-700 max-w-24 truncate">
-                {currentUser.display_name}
-              </span>
-              <button
-                type="button"
-                onClick={onSignOut}
-                className="text-slate-400 hover:text-slate-700 cursor-pointer"
-                title="Sign out"
-              >
-                <LogOut className="w-3.5 h-3.5" />
-              </button>
-            </>
-          )}
-        </div>
       </div>
     </header>
   );
