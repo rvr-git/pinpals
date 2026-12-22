@@ -294,3 +294,47 @@ begin
   on conflict (journey_id, user_id, place_id) do nothing;
 end;
 $$;
+
+-- 8. Preloaded Journey Memberships by Gmail (auto-claimed on login)
+create table if not exists public.preloaded_memberships (
+  id uuid primary key default gen_random_uuid(),
+  email text not null,
+  journey_id uuid not null references public.journeys(id) on delete cascade,
+  created_at timestamptz not null default now(),
+  unique (email, journey_id)
+);
+
+alter table public.preloaded_memberships enable row level security;
+
+create or replace function public.claim_preloaded_memberships()
+returns void
+language plpgsql
+security definer set search_path = public
+as $$
+declare
+  user_email text;
+  rec record;
+  member_count int;
+  palette text[] := array['#E11D48','#0284C7','#0D9488','#D97706','#7C3AED','#059669','#DB2777','#4F46E5'];
+  assigned_color text;
+begin
+  if auth.uid() is null then return; end if;
+  select lower(email) into user_email from auth.users where id = auth.uid();
+  if user_email is null then return; end if;
+
+  for rec in
+    select pm.journey_id
+    from public.preloaded_memberships pm
+    where lower(pm.email) = user_email
+  loop
+    select count(*) into member_count from public.journey_members where journey_id = rec.journey_id;
+    assigned_color := palette[(member_count % array_length(palette, 1)) + 1];
+
+    insert into public.journey_members (journey_id, user_id, color_hex)
+    values (rec.journey_id, auth.uid(), assigned_color)
+    on conflict (journey_id, user_id) do nothing;
+
+    perform public.claim_preloaded_pins(rec.journey_id);
+  end loop;
+end;
+$$;

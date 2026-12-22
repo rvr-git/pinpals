@@ -121,6 +121,7 @@ const EXTRA_COUNTRIES: PlaceFeature[] = [
   { id: '048', name: 'Bahrain', centroid: [50.5577, 26.0667] },
   { id: '052', name: 'Barbados', centroid: [-59.5432, 13.1939] },
   { id: '060', name: 'Bermuda', centroid: [-64.7505, 32.3078] },
+  { id: '092', name: 'British Virgin Islands', centroid: [-64.6231, 18.4207] },
   { id: '132', name: 'Cabo Verde', centroid: [-23.6052, 15.1201] },
   { id: '136', name: 'Cayman Islands', centroid: [-81.2546, 19.3133] },
   { id: '174', name: 'Comoros', centroid: [43.3333, -11.6455] },
@@ -150,6 +151,7 @@ const EXTRA_COUNTRIES: PlaceFeature[] = [
   { id: '702', name: 'Singapore', centroid: [103.8198, 1.3521] },
   { id: '776', name: 'Tonga', centroid: [-175.1982, -21.179] },
   { id: '798', name: 'Tuvalu', centroid: [177.6493, -7.1095] },
+  { id: '850', name: 'U.S. Virgin Islands', centroid: [-64.8963, 18.3358] },
   { id: '336', name: 'Vatican City', centroid: [12.4534, 41.9029] },
 ];
 

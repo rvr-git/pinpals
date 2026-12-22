@@ -107,6 +107,7 @@ export async function fetchJourneys(): Promise<Journey[]> {
   if (!isSupabaseConfigured || !supabase) {
     return loadDemoState().journeys;
   }
+  await supabase.rpc('claim_preloaded_memberships');
   const { data, error } = await supabase
     .from('journeys')
     .select('*')
